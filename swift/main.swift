@@ -1,0 +1,32 @@
+import Foundation
+
+struct InitializeParams: Decodable {
+    let protocolVersion: Int
+}
+
+struct InitializeResult: Encodable {
+    let protocolVersion: Int
+    let version: String
+    let os: String
+}
+
+let handlers: [String: Handler] = [
+    "initialize": { line in
+        let params = try decodeParams(InitializeParams.self, from: line)
+        guard params.protocolVersion == protocolVersion else {
+            throw RPCError(
+                RPCError.invalidRequest,
+                "unsupported protocol version \(params.protocolVersion), want \(protocolVersion)")
+        }
+        return InitializeResult(
+            protocolVersion: protocolVersion,
+            version: helperVersion,
+            os: ProcessInfo.processInfo.operatingSystemVersionString
+        )
+    },
+    "vision.recognizeText": recognizeText,
+    "vision.textLanguages": textLanguages,
+]
+
+await serve(handlers)
+exit(0)

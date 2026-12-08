@@ -1,0 +1,129 @@
+# macml
+
+[![Go Reference](https://pkg.go.dev/badge/github.com/pottekkat/macml.svg)](https://pkg.go.dev/github.com/pottekkat/macml)
+[![CI](https://github.com/pottekkat/macml/actions/workflows/ci.yml/badge.svg)](https://github.com/pottekkat/macml/actions/workflows/ci.yml)
+
+macml lets Go programs use the machine learning frameworks built into macOS. It runs on the Mac, needs no API keys or model downloads, and builds with `CGO_ENABLED=0`.
+
+```go
+c, err := vision.NewClient(ctx, nil)
+if err != nil {
+	return err
+}
+defer c.Close()
+
+res, err := c.RecognizeText(ctx, "receipt.jpg", nil)
+if err != nil {
+	return err
+}
+for _, line := range res.Lines {
+	fmt.Println(line.Bounds, line.Text)
+}
+```
+
+macml is new and its API may change before v1.0.0. Only the `vision` package exists so far. Translation, speech recognition, natural language analysis and the Apple Intelligence language model are planned.
+
+## Requirements
+
+- macOS 26 or later on Apple silicon
+- Go 1.26 or later
+
+macml compiles on any platform. Elsewhere, `NewClient` returns `macml.ErrUnsupportedPlatform`, so a cross-platform program can check for that and fall back.
+
+## Install
+
+```sh
+go get github.com/pottekkat/macml
+```
+
+You don't need Xcode or a Swift toolchain to build programs that use macml.
+
+## Packages
+
+| Package | Framework | What it does |
+| --- | --- | --- |
+| [`vision`](https://pkg.go.dev/github.com/pottekkat/macml/vision) | Vision | Text recognition (OCR) with bounding boxes |
+
+### vision
+
+`RecognizeText` reads an image file; `RecognizeTextBytes` takes the image in memory. Either one accepts the formats macOS can decode, such as PNG, JPEG, HEIC, TIFF and WebP. PDF is not supported.
+
+```go
+res, err := c.RecognizeText(ctx, "label.png", &vision.TextOptions{
+	Languages:                 []string{"de-DE", "en-US"},
+	DisableLanguageCorrection: true,
+})
+```
+
+`TextOptions` sets:
+
+- `Languages`: BCP 47 tags in priority order. Leave it empty to let Vision detect the language. `TextLanguages` lists the supported languages.
+- `Level`: `LevelAccurate` (the default) or `LevelFast`.
+- `DisableLanguageCorrection`: set it for serial numbers, codes and other text that isn't words.
+- `CustomWords`: words that language correction should prefer, such as product names.
+- `MinTextHeight`: the smallest text to look for, as a fraction of the image height.
+
+Each `TextLine` has the text, a confidence between 0 and 1, and a bounding box in pixels with the origin at the top left. Bounding boxes are in the upright image: a photo with an EXIF rotation gets boxes that match how it displays, and `TextResult.Size` is the upright size.
+
+The first request at `LevelAccurate` after you install a new version of macml can take 15 to 40 seconds. macOS compiles the model for the Neural Engine on first use and caches the result, so later requests take a fraction of a second. To keep that delay out of a user's request, make one accurate request right after you install or deploy a new version.
+
+## Errors
+
+Client methods return errors that match one of these with `errors.Is`:
+
+| Error | Meaning |
+| --- | --- |
+| `macml.ErrInvalidInput` | The input was rejected, for example a missing file, an image macOS can't decode, or an unsupported language. |
+| `macml.ErrUnavailable` | The framework or a model it needs isn't available on this Mac. |
+| `macml.ErrFramework` | The Apple framework returned an error. |
+| `macml.ErrHelper` | The helper process failed or exited. The next call starts a new one. |
+| `macml.ErrClosed` | The client was closed. |
+| `macml.ErrUnsupportedPlatform` | macml doesn't run on this OS or architecture. |
+
+Context errors come back unchanged, so `errors.Is(err, context.DeadlineExceeded)` works too. For framework errors, `*macml.Error` holds the `NSError` domain and code:
+
+```go
+if e, ok := errors.AsType[*macml.Error](err); ok && errors.Is(err, macml.ErrFramework) {
+	log.Printf("%s error %d", e.Domain, e.FrameworkCode)
+}
+```
+
+## How it works
+
+Apple's frameworks have Swift and Objective-C APIs, and some of them, like the newer Vision requests and Translation, are Swift only. Go can't call Swift directly.
+
+So each client runs a helper: a small Swift program that calls the framework. The client and the helper exchange JSON-RPC 2.0 messages, one per line, over the helper's standard input and output. The helper is built for arm64 and embedded in the Go module with `go:embed`. On first use it's written to the user cache directory (`~/Library/Caches/macml/<hash>/`); after that, macml checks its SHA-256 and reuses it.
+
+A client starts one helper and sends it every request, so it's safe for concurrent use. Cancelling a context cancels the request in the helper, and the client stays usable. If the helper crashes, the call that was running gets `macml.ErrHelper` and the next call starts a fresh helper. `Close` stops the helper. If your program exits without calling `Close`, the helper exits by itself when its standard input closes.
+
+A round trip to the helper takes under 0.1 ms, far less than the inference itself. In exchange, your build has no cgo, and a crash inside a framework can't crash your program.
+
+### Configuration
+
+`NewClient` takes a `*macml.Config`. `nil` uses the defaults.
+
+```go
+c, err := vision.NewClient(ctx, &macml.Config{
+	CacheDir: "/var/lib/myapp/macml", // where the embedded helper is written
+})
+```
+
+To run a helper you built yourself, set `Config.HelperPath` or the `MACML_HELPER_PATH` environment variable to its absolute path.
+
+## Development
+
+The helper's Swift sources are in [`swift/`](swift). The built binary is committed so that `go get` works without Xcode.
+
+```sh
+make check          # gofumpt, go fix, go mod tidy, golangci-lint, swift-format, tests, govulncheck
+make helper         # rebuild internal/helper/macml-helper from swift/
+make verify-helper  # check the committed helper matches the sources
+```
+
+The helper build is reproducible. Built with the toolchain recorded in [`swift/toolchain.txt`](swift/toolchain.txt), the sources produce the committed binary byte for byte, and CI checks that they do. A pull request that changes the Swift code should include the rebuilt binary.
+
+CI runs lint and unit tests on GitHub's Linux runners. The tests that call Vision need a Mac with Apple silicon and run on a self-hosted runner.
+
+## License
+
+[MIT](LICENSE)
