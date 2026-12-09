@@ -178,6 +178,21 @@ func TestResolveEmbedded(t *testing.T) {
 	}
 }
 
+func TestResolveRelativeCacheDir(t *testing.T) {
+	if len(embedded) == 0 {
+		t.Skip("no embedded helper on this platform")
+	}
+	t.Setenv(pathEnv, "")
+	t.Chdir(t.TempDir())
+	path, err := resolve(&macml.Config{CacheDir: "cache"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !filepath.IsAbs(path) {
+		t.Errorf("resolve = %q, want an absolute path", path)
+	}
+}
+
 func TestResolvePrecedence(t *testing.T) {
 	t.Setenv(pathEnv, "/from/env")
 	path, err := resolve(&macml.Config{HelperPath: "/from/config"})

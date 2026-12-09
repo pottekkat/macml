@@ -269,7 +269,7 @@ func TestStartErrors(t *testing.T) {
 	})
 	t.Run("relative", func(t *testing.T) {
 		_, err := Start(t.Context(), &macml.Config{HelperPath: "macml-helper"})
-		if err == nil || !strings.Contains(err.Error(), "not absolute") {
+		if !errors.Is(err, macml.ErrInvalidInput) || !strings.Contains(err.Error(), "not absolute") {
 			t.Errorf("got %v, want a not absolute error", err)
 		}
 	})
@@ -287,6 +287,14 @@ func TestStartErrors(t *testing.T) {
 		cancel()
 		if _, err := Start(ctx, cfg); !errors.Is(err, context.Canceled) {
 			t.Errorf("got %v, want Canceled", err)
+		}
+		// A missing helper fails to start, so any other error means Start
+		// tried to run it.
+		for range 20 {
+			_, err := Start(ctx, &macml.Config{HelperPath: "/nonexistent/macml-helper"})
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("got %v, want Canceled", err)
+			}
 		}
 	})
 }

@@ -32,7 +32,7 @@ func resolve(cfg *macml.Config) (string, error) {
 	}
 	if path != "" {
 		if !filepath.IsAbs(path) {
-			return "", fmt.Errorf("macml: helper path %q is not absolute", path)
+			return "", fmt.Errorf("%w: helper path %q is not absolute", macml.ErrInvalidInput, path)
 		}
 		return path, nil
 	}
@@ -43,11 +43,21 @@ func resolve(cfg *macml.Config) (string, error) {
 	if dir == "" {
 		base, err := os.UserCacheDir()
 		if err != nil {
-			return "", fmt.Errorf("macml: find cache directory: %w", err)
+			return "", fmt.Errorf("%w: find cache directory: %w", macml.ErrHelper, err)
 		}
 		dir = filepath.Join(base, "macml")
 	}
-	return extract(dir, embedded)
+	// The helper is restarted from this path, which must not depend on the
+	// working directory.
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", macml.ErrHelper, err)
+	}
+	path, err = extract(dir, embedded)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", macml.ErrHelper, err)
+	}
+	return path, nil
 }
 
 // extract writes bin to dir/<hash>/macml-helper unless an identical file is
@@ -60,32 +70,32 @@ func extract(dir string, bin []byte) (string, error) {
 	path := filepath.Join(dir, name)
 
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("macml: create cache directory: %w", err)
+		return "", fmt.Errorf("create cache directory: %w", err)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return "", fmt.Errorf("macml: open cache directory: %w", err)
+		return "", fmt.Errorf("open cache directory: %w", err)
 	}
 	defer root.Close()
 
 	ok, err := matches(root, name, sum)
 	if err != nil {
-		return "", fmt.Errorf("macml: check helper: %w", err)
+		return "", fmt.Errorf("check helper: %w", err)
 	}
 	if ok {
 		return path, nil
 	}
 	if err := root.MkdirAll(filepath.Dir(name), 0o700); err != nil {
-		return "", fmt.Errorf("macml: create helper directory: %w", err)
+		return "", fmt.Errorf("create helper directory: %w", err)
 	}
 	tmp := filepath.Join(filepath.Dir(name), "."+helperName+"-"+rand.Text())
 	if err := writeFile(root, tmp, bin); err != nil {
 		_ = root.Remove(tmp)
-		return "", fmt.Errorf("macml: write helper: %w", err)
+		return "", fmt.Errorf("write helper: %w", err)
 	}
 	if err := root.Rename(tmp, name); err != nil {
 		_ = root.Remove(tmp)
-		return "", fmt.Errorf("macml: write helper: %w", err)
+		return "", fmt.Errorf("write helper: %w", err)
 	}
 	return path, nil
 }
