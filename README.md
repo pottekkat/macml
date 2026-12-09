@@ -32,7 +32,7 @@ Prerequisites:
 
 - macOS 26 or later on Apple silicon
 - Go 1.26 or later
-- For the `fm` package, macOS 27 with Apple Intelligence turned on
+- For the `fm` package, macOS 27 with Apple Intelligence turned on, and the Foundation Models terms accepted with `sudo fm license`
 
 To add macml to your module, run:
 
@@ -55,7 +55,7 @@ macml has one package for each framework:
 | [`translate`](https://pkg.go.dev/github.com/pottekkat/macml/translate) | Translation | Offline translation |
 | [`speech`](https://pkg.go.dev/github.com/pottekkat/macml/speech) | Speech | Transcription with word timings |
 | [`nl`](https://pkg.go.dev/github.com/pottekkat/macml/nl) | NaturalLanguage | Language detection, named entities, tokenization |
-| [`fm`](https://pkg.go.dev/github.com/pottekkat/macml/fm) | Foundation Models | The on-device language model, through any OpenAI client |
+| [`fm`](https://pkg.go.dev/github.com/pottekkat/macml/fm) | Foundation Models | The on-device language model, through an OpenAI-compatible API |
 
 The [package documentation](https://pkg.go.dev/github.com/pottekkat/macml) covers the options and errors. The examples below show the basics.
 
@@ -112,15 +112,27 @@ if err != nil {
 defer c.Close()
 
 lang, err := c.DetectLanguage(ctx, "Esto está en español")
-// {Tag: "es", Confidence: 0.99}
+if err != nil {
+	return err
+}
+fmt.Println(lang.Tag) // es
 
 entities, err := c.Entities(ctx, "Maria met John at the Google office in London.", "en")
-// person Maria, person John, organization Google, place London
+if err != nil {
+	return err
+}
+for _, e := range entities {
+	fmt.Println(e.Kind, e.Text)
+}
+// person Maria
+// person John
+// organization Google
+// place London
 ```
 
 ### fm
 
-macOS 27 comes with `fm serve`, an OpenAI-compatible server for Apple's on-device language model. The `fm` package starts it on a private Unix socket, and you talk to it with any OpenAI client library.
+macOS 27 comes with `fm serve`, an OpenAI-compatible server for Apple's on-device language model. The `fm` package starts it on a private Unix socket, and you talk to it with an OpenAI client library.
 
 The example below uses [openai-go](https://github.com/openai/openai-go):
 
@@ -139,11 +151,15 @@ res, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
 	Model:    "system",
 	Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("Name three French cheeses.")},
 })
+if err != nil {
+	return err
+}
+fmt.Println(res.Choices[0].Message.Content)
 ```
 
 ## Examples
 
-The [`examples/`](examples) folder has a small command for each package. You can run them without cloning the repository.
+The [`examples/`](examples) folder has small commands you can run without cloning the repository.
 
 `ocr` prints the text in images. To try it on a sample image, run:
 
@@ -205,7 +221,7 @@ Tokyo
 The Swift sources for the helper are in [`swift/`](swift). The Makefile has the tasks you need:
 
 ```sh
-make check          # format, lint, test, vulncheck
+make check          # check formatting, lint, test, vulncheck
 make helper         # rebuild the helper
 make verify-helper  # check the committed helper matches the sources
 ```

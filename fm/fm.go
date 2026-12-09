@@ -5,6 +5,9 @@
 // user or website can reach it. Any OpenAI client library works with it:
 // pass it [Server.BaseURL] and [Server.HTTPClient].
 //
+// Before fm serve runs for the first time, an administrator must accept the
+// Foundation Models terms with sudo fm license.
+//
 // The model reads 8,192 tokens at once, its answer included. fm serve ignores
 // max_tokens and logprobs, and rejects stop, n above 1 and the json_object
 // response format; use json_schema for structured output.
