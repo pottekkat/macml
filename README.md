@@ -158,8 +158,8 @@ if err != nil {
 }
 defer c.Close()
 
-lang, err := c.DetectLanguage(ctx, "ഇത് മലയാളമാണ്")
-// lang: {Tag: "ml", Confidence: 1}
+lang, err := c.DetectLanguage(ctx, "Esto está en español")
+// lang: {Tag: "es", Confidence: 0.99}
 ```
 
 `Entities` finds the names of people, places and organizations:

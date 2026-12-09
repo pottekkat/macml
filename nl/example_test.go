@@ -17,7 +17,7 @@ func Example() {
 	}
 	defer c.Close()
 
-	lang, err := c.DetectLanguage(ctx, "ഇത് മലയാളമാണ്")
+	lang, err := c.DetectLanguage(ctx, "Esto está en español")
 	if err != nil {
 		log.Print(err)
 		return
