@@ -43,7 +43,9 @@ func main() {
 
 	opts := &vision.TextOptions{}
 	if *lang != "" {
-		opts.Languages = strings.Split(*lang, ",")
+		for l := range strings.SplitSeq(*lang, ",") {
+			opts.Languages = append(opts.Languages, strings.TrimSpace(l))
+		}
 	}
 	if *fast {
 		opts.Level = vision.LevelFast
@@ -66,7 +68,8 @@ func run(ctx context.Context, paths []string, opts *vision.TextOptions, boxes bo
 	defer c.Close()
 
 	var errs []error
-	for i, path := range paths {
+	printed := false
+	for _, path := range paths {
 		res, err := c.RecognizeText(ctx, path, opts)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -76,10 +79,11 @@ func run(ctx context.Context, paths []string, opts *vision.TextOptions, boxes bo
 			continue
 		}
 		if len(paths) > 1 {
-			if i > 0 {
+			if printed {
 				fmt.Println()
 			}
 			fmt.Printf("==> %s <==\n", path)
+			printed = true
 		}
 		for _, line := range res.Lines {
 			if boxes {
