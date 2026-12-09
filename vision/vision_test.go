@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"math"
 	"os"
 	"runtime"
 	"slices"
@@ -155,6 +156,9 @@ func TestRecognizeTextInvalid(t *testing.T) {
 		{"text height", func() (*vision.TextResult, error) {
 			return c.RecognizeText(t.Context(), "testdata/hello.png", &vision.TextOptions{MinTextHeight: 2})
 		}},
+		{"text height NaN", func() (*vision.TextResult, error) {
+			return c.RecognizeText(t.Context(), "testdata/hello.png", &vision.TextOptions{MinTextHeight: math.NaN()})
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -199,6 +203,9 @@ func TestTextLanguages(t *testing.T) {
 		}
 		if !slices.Contains(langs, "en") {
 			t.Errorf("%v: %v does not contain en", level, langs)
+		}
+		if !slices.IsSorted(langs) {
+			t.Errorf("%v: %v is not sorted", level, langs)
 		}
 	}
 }

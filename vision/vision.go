@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
+	"slices"
 
 	"github.com/pottekkat/macml"
 	"github.com/pottekkat/macml/internal/helper"
@@ -166,7 +167,7 @@ func (c *Client) recognizeText(ctx context.Context, src imageSource, opts *TextO
 	if o.Level != LevelAccurate && o.Level != LevelFast {
 		return nil, fmt.Errorf("%w: unknown level %v", macml.ErrInvalidInput, o.Level)
 	}
-	if o.MinTextHeight < 0 || o.MinTextHeight > 1 {
+	if !(o.MinTextHeight >= 0 && o.MinTextHeight <= 1) {
 		return nil, fmt.Errorf("%w: MinTextHeight %v is not between 0 and 1", macml.ErrInvalidInput, o.MinTextHeight)
 	}
 	params := recognizeTextParams{
@@ -196,7 +197,7 @@ func (c *Client) recognizeText(ctx context.Context, src imageSource, opts *TextO
 }
 
 // TextLanguages returns the languages that text recognition supports at the
-// given level, as BCP 47 tags.
+// given level, as sorted BCP 47 tags.
 func (c *Client) TextLanguages(ctx context.Context, level Level) ([]string, error) {
 	if level != LevelAccurate && level != LevelFast {
 		return nil, fmt.Errorf("%w: unknown level %v", macml.ErrInvalidInput, level)
@@ -210,5 +211,6 @@ func (c *Client) TextLanguages(ctx context.Context, level Level) ([]string, erro
 	if err := c.helper.Call(ctx, "vision.textLanguages", params, &res); err != nil {
 		return nil, err
 	}
+	slices.Sort(res.Languages)
 	return res.Languages, nil
 }
