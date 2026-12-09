@@ -36,7 +36,9 @@ let handlers: [String: Handler] = [
     "nl.detectLanguages": detectLanguages,
     "nl.entities": entities,
     "nl.tokenize": tokenize,
+    "fm.serve": startServer,
 ]
 
 await serve(handlers)
+stopServers()
 exit(0)

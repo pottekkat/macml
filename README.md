@@ -21,12 +21,13 @@ for _, line := range res.Lines {
 }
 ```
 
-macml is new and its API may change before v1.0.0. The `vision`, `translate`, `speech` and `nl` packages exist so far. Support for the Apple Intelligence language model is planned.
+macml is new and its API may change before v1.0.0.
 
 ## Requirements
 
 - macOS 26 or later on Apple silicon
 - Go 1.26 or later
+- For the `fm` package, macOS 27 with Apple Intelligence turned on
 
 macml compiles on any platform. Elsewhere, `NewClient` returns `macml.ErrUnsupportedPlatform`, so a cross-platform program can check for that and fall back.
 
@@ -46,6 +47,7 @@ You don't need Xcode or a Swift toolchain to build programs that use macml.
 | [`translate`](https://pkg.go.dev/github.com/pottekkat/macml/translate) | Translation | Offline translation between about 25 languages |
 | [`speech`](https://pkg.go.dev/github.com/pottekkat/macml/speech) | Speech | Transcription of audio files with word timings |
 | [`nl`](https://pkg.go.dev/github.com/pottekkat/macml/nl) | NaturalLanguage | Language detection, named entities and tokenization |
+| [`fm`](https://pkg.go.dev/github.com/pottekkat/macml/fm) | Foundation Models | Apple's on-device language model, for any OpenAI client library |
 
 ### vision
 
@@ -170,6 +172,37 @@ Pass an empty language to detect it. Entities work in English, French, German, I
 
 `Tokenize` splits text into words, sentences or paragraphs, in any language. Each `Token`, like each `Entity`, has byte offsets into the text you passed, so `text[t.Start:t.End] == t.Text`.
 
+### fm
+
+macOS 27 comes with `fm serve`, a server that puts Apple's on-device language model behind an OpenAI-compatible API. The `fm` package doesn't wrap the model. It starts the server and gives you what an OpenAI client needs to reach it:
+
+```go
+s, err := fm.Start(ctx, nil)
+if err != nil {
+	return err
+}
+defer s.Close()
+
+client := openai.NewClient(
+	option.WithBaseURL(s.BaseURL()),
+	option.WithHTTPClient(s.HTTPClient()),
+)
+res, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+	Model:    "system",
+	Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("Name three Kerala dishes.")},
+})
+```
+
+This example uses [openai-go](https://github.com/openai/openai-go); macml itself doesn't depend on it. `Start` takes about a third of a second.
+
+Run on its own, `fm serve` listens on a TCP port with no password and allows requests from any website. `Start` runs it on a Unix socket in a directory only your user can open, and the client from `HTTPClient` connects to that socket. The server stops when you call `Close` or when your program exits.
+
+That client also fixes a quirk: `fm serve` streams its answer unless the request sets `"stream": false`, and most OpenAI clients leave the field out. The client sets it to false in chat completion requests that don't set it, so `New` and `NewStreaming` in openai-go both work.
+
+`Start` returns `macml.ErrUnavailable` on macOS 26, which has no `fm`, and when the on-device model can't run, for example with Apple Intelligence turned off. `Models` lists the server's models with the reason any of them is unavailable. Besides `system` there is `pcc`, Apple's larger model on Private Cloud Compute, which `fm serve` reports as unavailable outside the Terminal app.
+
+Know the on-device model's limits before you build on it. It reads 8,192 tokens at once, its answer included. `fm serve` ignores `max_tokens` and `logprobs`, and rejects `stop`, `n` above 1 and the `json_object` response format; use `json_schema` for structured output. In testing, the model did well at classifying, tagging, extracting fields and rewriting text, and got arithmetic and facts wrong.
+
 ## Errors
 
 Client methods return errors that match one of these with `errors.Is`:
@@ -177,7 +210,7 @@ Client methods return errors that match one of these with `errors.Is`:
 | Error | Meaning |
 | --- | --- |
 | `macml.ErrInvalidInput` | The input was rejected, for example a missing file, an image macOS can't decode, or an unsupported language. |
-| `macml.ErrUnavailable` | The framework or a model it needs isn't available on this Mac, for example a translation language that isn't downloaded or a speech model that isn't installed. |
+| `macml.ErrUnavailable` | The framework or a model it needs isn't available on this Mac, for example a translation language that isn't downloaded, a speech model that isn't installed, or the language model with Apple Intelligence turned off. |
 | `macml.ErrFramework` | The Apple framework returned an error. |
 | `macml.ErrHelper` | The helper process failed or exited. The next call starts a new one. |
 | `macml.ErrClosed` | The client was closed. |
@@ -225,7 +258,7 @@ make verify-helper  # check the committed helper matches the sources
 
 The helper build is reproducible. Built with the toolchain recorded in [`swift/toolchain.txt`](swift/toolchain.txt), the sources produce the committed binary byte for byte, and CI checks that they do. A pull request that changes the Swift code should include the rebuilt binary.
 
-CI runs lint and unit tests on GitHub's Linux runners. The tests that call Apple's frameworks need a Mac with Apple silicon and run on a self-hosted runner. Translation and speech tests skip languages that aren't installed.
+CI runs lint and unit tests on GitHub's Linux runners. The tests that call Apple's frameworks need a Mac with Apple silicon and run on a self-hosted runner. Translation and speech tests skip languages that aren't installed, and `fm` tests skip when the language model is unavailable.
 
 ## License
 
