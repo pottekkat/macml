@@ -48,7 +48,8 @@ func checkHello(t *testing.T, res *vision.TextResult) {
 		t.Errorf("Size = %v, want (800,240)", res.Size)
 	}
 	if len(res.Lines) != len(hello) {
-		t.Fatalf("got %d lines, want %d: %+v", len(res.Lines), len(hello), res.Lines)
+		t.Errorf("got %d lines, want %d: %+v", len(res.Lines), len(hello), res.Lines)
+		return
 	}
 	for i, want := range hello {
 		got := res.Lines[i]
