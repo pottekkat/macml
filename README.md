@@ -145,25 +145,42 @@ res, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
 
 The [`examples/`](examples) folder has a small command for each package. You can run them without cloning the repository.
 
-`ocr` prints the text in images:
+`ocr` prints the text in images. To try it on a sample image, run:
 
-```console
-$ go run github.com/pottekkat/macml/examples/ocr@latest hello.png
+```sh
+curl -LO https://raw.githubusercontent.com/pottekkat/macml/main/vision/testdata/hello.png
+go run github.com/pottekkat/macml/examples/ocr@latest hello.png
+```
+
+Output:
+
+```text
 Hello from macml
 The quick brown fox
 ```
 
-`transcribe` prints the speech in an audio file, and with `-to` translates it:
+`transcribe` prints the speech in an audio file, and with `-to` translates it. To transcribe a French sample and translate it into English, run:
 
-```console
-$ go run github.com/pottekkat/macml/examples/transcribe@latest -locale fr-FR -to en coffee.m4a
+```sh
+curl -LO https://raw.githubusercontent.com/pottekkat/macml/main/speech/testdata/fr.m4a
+go run github.com/pottekkat/macml/examples/transcribe@latest -locale fr-FR -to en fr.m4a
+```
+
+Output:
+
+```text
 [0:00.2 - 0:03.4] Hello, I would like a coffee please
 ```
 
 `entities` prints the language of a text and the names in it:
 
-```console
-$ go run github.com/pottekkat/macml/examples/entities@latest "Maria met John at the Google office in London."
+```sh
+go run github.com/pottekkat/macml/examples/entities@latest "Maria met John at the Google office in London."
+```
+
+Output:
+
+```text
 language: en (0.72)
 person       Maria
 person       John
@@ -173,8 +190,13 @@ place        London
 
 `ask` sends a prompt to the on-device model:
 
-```console
-$ go run github.com/pottekkat/macml/examples/ask@latest "What is the capital of Japan?"
+```sh
+go run github.com/pottekkat/macml/examples/ask@latest "What is the capital of Japan?"
+```
+
+Output:
+
+```text
 Tokyo
 ```
 
