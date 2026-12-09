@@ -25,7 +25,7 @@ var (
 	ErrInvalidInput = errors.New("macml: invalid input")
 
 	// ErrUnavailable means the framework or model is not available on this
-	// Mac, for example because a language model is not downloaded.
+	// Mac, for example because a translation language is not downloaded.
 	ErrUnavailable = errors.New("macml: unavailable")
 
 	// ErrFramework means the Apple framework returned an error. The *Error

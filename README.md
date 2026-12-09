@@ -201,7 +201,7 @@ That client also fixes a quirk: `fm serve` streams its answer unless the request
 
 `Start` returns `macml.ErrUnavailable` on macOS 26, which has no `fm`, and when the on-device model can't run, for example with Apple Intelligence turned off. `Models` lists the server's models with the reason any of them is unavailable. Besides `system` there is `pcc`, Apple's larger model on Private Cloud Compute, which `fm serve` reports as unavailable outside the Terminal app.
 
-Know the on-device model's limits before you build on it. It reads 8,192 tokens at once, its answer included. `fm serve` ignores `max_tokens` and `logprobs`, and rejects `stop`, `n` above 1 and the `json_object` response format; use `json_schema` for structured output. In testing, the model did well at classifying, tagging, extracting fields and rewriting text, and got arithmetic and facts wrong.
+The on-device model reads 8,192 tokens at once, its answer included. `fm serve` ignores `max_tokens` and `logprobs`, and rejects `stop`, `n` above 1 and the `json_object` response format; use `json_schema` for structured output. In testing, the model did well at classifying, tagging, extracting fields and rewriting text, and got arithmetic and facts wrong.
 
 ## Examples
 
