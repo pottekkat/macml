@@ -8,11 +8,16 @@ struct ServeParams: Decodable {
 let fmPath = "/usr/bin/fm"
 
 // The fm servers this helper started. They stop when the helper exits, so a
-// server never outlives the Go program that asked for it.
-let servers = Mutex<[(process: Process, socket: String)]>([])
+// server never outlives the Go program that asked for it. Once closing is
+// set, no new server starts.
+let servers = Mutex<(closing: Bool, running: [(process: Process, socket: String)])>(
+    (false, []))
 
 func stopServers() {
-    let running = servers.withLock { $0 }
+    let running = servers.withLock {
+        $0.closing = true
+        return $0.running
+    }
     for server in running where server.process.isRunning {
         server.process.terminate()
     }
@@ -43,9 +48,14 @@ let startServer: Handler = { line in
     process.standardError = stderr
     do {
         try servers.withLock {
+            guard !$0.closing else {
+                throw RPCError(RPCError.internalError, "helper is exiting")
+            }
             try process.run()
-            $0.append((process, params.socket))
+            $0.running.append((process, params.socket))
         }
+    } catch let error as RPCError {
+        throw error
     } catch {
         throw RPCError(native: error)
     }

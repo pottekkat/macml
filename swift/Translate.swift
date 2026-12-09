@@ -153,7 +153,7 @@ let translate: Handler = { line in
     var translations: [TranslatedText] = []
     for result in results {
         guard let result else {
-            throw RPCError(RPCError.frameworkError, "Translation returned too few results")
+            throw RPCError(RPCError.internalError, "Translation returned too few results")
         }
         translations.append(result)
     }

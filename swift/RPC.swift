@@ -2,13 +2,14 @@ import Foundation
 import Synchronization
 
 let protocolVersion = 1
-let helperVersion = "0.1.0"
+let helperVersion = "0.1.1"
 
 struct RPCError: Error, Encodable {
     static let parseError = -32700
     static let invalidRequest = -32600
     static let methodNotFound = -32601
     static let invalidParams = -32602
+    static let internalError = -32603
     static let requestCancelled = -32800
     static let invalidInput = 1000
     static let unavailable = 1001
@@ -96,7 +97,7 @@ final class Output: Sendable {
         do {
             try write(Success(id: id, result: result))
         } catch {
-            reply(id, error: RPCError(RPCError.frameworkError, "encode result: \(error)"))
+            reply(id, error: RPCError(RPCError.internalError, "encode result: \(error)"))
         }
     }
 
