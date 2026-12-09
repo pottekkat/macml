@@ -16,8 +16,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/signal"
@@ -96,8 +98,12 @@ func run(ctx context.Context, system, prompt string) error {
 	sc := bufio.NewScanner(res.Body)
 	for sc.Scan() {
 		data, ok := strings.CutPrefix(sc.Text(), "data: ")
-		if !ok || data == "[DONE]" {
+		if !ok {
 			continue
+		}
+		if data == "[DONE]" {
+			fmt.Println()
+			return nil
 		}
 		var chunk struct {
 			Choices []struct {
@@ -105,14 +111,22 @@ func run(ctx context.Context, system, prompt string) error {
 					Content string `json:"content"`
 				} `json:"delta"`
 			} `json:"choices"`
+			Error *struct {
+				Message string `json:"message"`
+			} `json:"error"`
 		}
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
 			return err
+		}
+		if chunk.Error != nil {
+			return errors.New(chunk.Error.Message)
 		}
 		for _, c := range chunk.Choices {
 			fmt.Print(c.Delta.Content)
 		}
 	}
-	fmt.Println()
-	return sc.Err()
+	if err := sc.Err(); err != nil {
+		return err
+	}
+	return io.ErrUnexpectedEOF
 }

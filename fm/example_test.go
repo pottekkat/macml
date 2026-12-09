@@ -38,9 +38,14 @@ func Example() {
 		Choices []struct {
 			Message struct{ Content string }
 		}
+		Error struct{ Message string }
 	}
 	if err := json.NewDecoder(res.Body).Decode(&completion); err != nil {
 		log.Print(err)
+		return
+	}
+	if res.StatusCode != http.StatusOK || len(completion.Choices) == 0 {
+		log.Print(res.Status, ": ", completion.Error.Message)
 		return
 	}
 	fmt.Println(completion.Choices[0].Message.Content)

@@ -210,7 +210,7 @@ go run github.com/pottekkat/macml/examples/ask@latest "What is the capital of Ja
 Output:
 
 ```text
-Tokyo
+The capital of Japan is Tokyo.
 ```
 
 ## Development
