@@ -10,6 +10,7 @@ package helper
 
 import (
 	"context"
+	"sync"
 
 	"github.com/pottekkat/macml"
 )
@@ -24,6 +25,11 @@ type Client struct {
 	sem    chan struct{}
 	proc   *process
 	closed bool
+
+	// done is closed when Close is called, to stop a helper that is still
+	// starting.
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
 // Start finds or extracts the helper and starts it. ctx bounds only the
@@ -33,7 +39,7 @@ func Start(ctx context.Context, cfg *macml.Config) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{path: path, sem: make(chan struct{}, 1)}
+	c := &Client{path: path, sem: make(chan struct{}, 1), done: make(chan struct{})}
 	if _, err := c.process(ctx); err != nil {
 		return nil, err
 	}
@@ -56,6 +62,8 @@ func (c *Client) process(ctx context.Context) (*process, error) {
 	case c.sem <- struct{}{}:
 	case <-ctx.Done():
 		return nil, ctx.Err()
+	case <-c.done:
+		return nil, macml.ErrClosed
 	}
 	defer func() { <-c.sem }()
 	if c.closed {
@@ -64,9 +72,24 @@ func (c *Client) process(ctx context.Context) (*process, error) {
 	if c.proc != nil && !c.proc.exited() {
 		return c.proc, nil
 	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		select {
+		case <-c.done:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
 	p, err := startProcess(ctx, c.path)
 	if err != nil {
-		return nil, err
+		select {
+		case <-c.done:
+			return nil, macml.ErrClosed
+		default:
+			return nil, err
+		}
 	}
 	c.proc = p
 	return p, nil
@@ -75,6 +98,7 @@ func (c *Client) process(ctx context.Context) (*process, error) {
 // Close stops the helper. Calls in progress return [macml.ErrClosed].
 // Close always returns nil.
 func (c *Client) Close() error {
+	c.closeOnce.Do(func() { close(c.done) })
 	c.sem <- struct{}{}
 	defer func() { <-c.sem }()
 	if c.closed {

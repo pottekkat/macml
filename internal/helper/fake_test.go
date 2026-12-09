@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +20,8 @@ import (
 const (
 	fakeEnv         = "MACML_FAKE_HELPER"
 	fakeProtocolEnv = "MACML_FAKE_PROTOCOL"
+	fakeInitEnv     = "MACML_FAKE_INIT"
+	fakeMarkEnv     = "MACML_FAKE_MARK"
 )
 
 func TestMain(m *testing.M) {
@@ -37,9 +40,27 @@ func fakeConfig(t *testing.T) *macml.Config {
 		t.Fatal(err)
 	}
 	t.Setenv(fakeEnv, "1")
+	t.Setenv(fakeMarkEnv, t.TempDir())
 	// The race detector waits a second before a process exits by default.
 	t.Setenv("GORACE", strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0"))
 	return &macml.Config{HelperPath: exe}
+}
+
+// waitMark waits until the fake helper has received a request that it
+// never answers, such as "hang".
+func waitMark(t *testing.T, name string) {
+	t.Helper()
+	path := filepath.Join(os.Getenv(fakeMarkEnv), name)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func mark(name string) {
+	_ = os.WriteFile(filepath.Join(os.Getenv(fakeMarkEnv), name), nil, 0o600)
 }
 
 type fakeRequest struct {
@@ -93,6 +114,10 @@ func fakeHelper() {
 		}
 		switch req.Method {
 		case "initialize":
+			if os.Getenv(fakeInitEnv) == "hang" {
+				mark("initialize")
+				continue
+			}
 			v := 1
 			if s := os.Getenv(fakeProtocolEnv); s != "" {
 				v, _ = strconv.Atoi(s)
@@ -114,6 +139,7 @@ func fakeHelper() {
 				fail(id, -32800, "request cancelled", nil)
 			}(req.ID)
 		case "hang":
+			mark("hang")
 		case "invalid":
 			fail(req.ID, 1000, "bad input", nil)
 		case "framework":
@@ -127,6 +153,13 @@ func fakeHelper() {
 			mu.Unlock()
 		case "badResult":
 			reply(req.ID, "a string")
+		case "nullResult":
+			reply(req.ID, nil)
+		case "noResult":
+			write(map[string]any{"jsonrpc": "2.0", "id": req.ID})
+		case "closeStdout":
+			os.Stdout.Close()
+			time.Sleep(time.Hour)
 		case "ignoreEOF":
 			// Keep running after stdin closes so Close has to kill.
 			reply(req.ID, nil)

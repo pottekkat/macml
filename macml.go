@@ -33,7 +33,8 @@ var (
 	ErrFramework = errors.New("macml: framework error")
 
 	// ErrHelper means the helper process failed: it could not start, it
-	// exited, or it broke the protocol. The next call starts a new helper.
+	// exited, or it broke the protocol. If the helper exited, the next call
+	// starts a new one.
 	ErrHelper = errors.New("macml: helper failed")
 
 	// ErrClosed means the client was closed.

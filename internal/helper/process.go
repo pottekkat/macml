@@ -86,6 +86,7 @@ type process struct {
 
 func startProcess(ctx context.Context, path string) (*process, error) {
 	cmd := exec.Command(path)
+	cmd.WaitDelay = closeTimeout
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", macml.ErrHelper, err)
@@ -121,6 +122,9 @@ func startProcess(ctx context.Context, path string) (*process, error) {
 }
 
 func (p *process) call(ctx context.Context, method string, params, result any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	ch := make(chan *response, 1)
 	p.mu.Lock()
 	if p.pending == nil {
@@ -160,8 +164,11 @@ func (p *process) call(ctx context.Context, method string, params, result any) e
 	case <-ctx.Done():
 		p.forget(id)
 		// The helper replies to the cancelled request anyway; read drops the
-		// reply because the id is no longer pending.
-		_ = p.send(request{JSONRPC: "2.0", Method: "$/cancelRequest", Params: cancelParams{ID: id}})
+		// reply because the id is no longer pending. The notification is sent
+		// in the background so that it does not wait behind another write.
+		go func() {
+			_ = p.send(request{JSONRPC: "2.0", Method: "$/cancelRequest", Params: cancelParams{ID: id}})
+		}()
 		return ctx.Err()
 	}
 }
@@ -220,6 +227,10 @@ func (p *process) read(stdout io.Reader) {
 		if res.ID == 0 {
 			continue
 		}
+		if res.Result == nil && res.Error == nil {
+			protoErr = fmt.Errorf("reply to request %d has neither a result nor an error", res.ID)
+			break
+		}
 		p.mu.Lock()
 		ch := p.pending[res.ID]
 		delete(p.pending, res.ID)
@@ -234,7 +245,11 @@ func (p *process) read(stdout io.Reader) {
 	if protoErr != nil {
 		_ = p.cmd.Process.Kill()
 	}
+	// A helper that closes its standard output but keeps running can no
+	// longer reply, so it is killed.
+	timer := time.AfterFunc(closeTimeout, func() { _ = p.cmd.Process.Kill() })
 	waitErr := p.cmd.Wait()
+	timer.Stop()
 
 	p.mu.Lock()
 	switch {

@@ -93,6 +93,10 @@ func TestCallErrors(t *testing.T) {
 		t.Errorf("bad result: got %v, want ErrHelper", err)
 	}
 
+	if err := c.Call(t.Context(), "nullResult", nil, nil); err != nil {
+		t.Errorf("null result: %v", err)
+	}
+
 	err = c.Call(t.Context(), "echo", func() {}, nil)
 	if !errors.Is(err, macml.ErrInvalidInput) {
 		t.Errorf("unencodable params: got %v, want ErrInvalidInput", err)
@@ -154,7 +158,7 @@ func TestCrashFailsPendingCalls(t *testing.T) {
 	c := start(t, fakeConfig(t))
 	errc := make(chan error)
 	go func() { errc <- c.Call(t.Context(), "hang", nil, nil) }()
-	time.Sleep(50 * time.Millisecond)
+	waitMark(t, "hang")
 	_ = c.Call(t.Context(), "crash", nil, nil)
 	if err := <-errc; !errors.Is(err, macml.ErrHelper) {
 		t.Errorf("pending call: got %v, want ErrHelper", err)
@@ -172,11 +176,51 @@ func TestGarbage(t *testing.T) {
 	}
 }
 
+func TestNoResult(t *testing.T) {
+	c := start(t, fakeConfig(t))
+	err := c.Call(t.Context(), "noResult", nil, nil)
+	if !errors.Is(err, macml.ErrHelper) || !strings.Contains(err.Error(), "neither") {
+		t.Errorf("got %v, want an ErrHelper for a reply with no result", err)
+	}
+	if err := c.Call(t.Context(), "echo", 1, nil); err != nil {
+		t.Errorf("helper not restarted: %v", err)
+	}
+}
+
+func TestStdoutClosed(t *testing.T) {
+	c := start(t, fakeConfig(t))
+	if err := c.Call(t.Context(), "closeStdout", nil, nil); !errors.Is(err, macml.ErrHelper) {
+		t.Errorf("got %v, want ErrHelper", err)
+	}
+	if err := c.Call(t.Context(), "echo", 1, nil); err != nil {
+		t.Errorf("helper not restarted: %v", err)
+	}
+}
+
+func TestCloseDuringRestart(t *testing.T) {
+	c := start(t, fakeConfig(t))
+	_ = c.Call(t.Context(), "crash", nil, nil)
+
+	t.Setenv(fakeInitEnv, "hang")
+	errc := make(chan error)
+	go func() { errc <- c.Call(context.Background(), "echo", 1, nil) }()
+	waitMark(t, "initialize")
+
+	begin := time.Now()
+	_ = c.Close()
+	if d := time.Since(begin); d > closeTimeout+time.Second {
+		t.Errorf("Close took %v", d)
+	}
+	if err := <-errc; !errors.Is(err, macml.ErrClosed) {
+		t.Errorf("pending call: got %v, want ErrClosed", err)
+	}
+}
+
 func TestClose(t *testing.T) {
 	c := start(t, fakeConfig(t))
 	errc := make(chan error)
 	go func() { errc <- c.Call(t.Context(), "hang", nil, nil) }()
-	time.Sleep(50 * time.Millisecond)
+	waitMark(t, "hang")
 
 	begin := time.Now()
 	if err := c.Close(); err != nil {
