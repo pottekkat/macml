@@ -29,6 +29,10 @@ let handlers: [String: Handler] = [
     "translate.translate": translate,
     "translate.status": translationStatus,
     "translate.languages": translationLanguages,
+    "speech.transcribe": transcribe,
+    "speech.status": speechStatus,
+    "speech.install": speechInstall,
+    "speech.locales": speechLocales,
 ]
 
 await serve(handlers)

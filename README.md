@@ -21,7 +21,7 @@ for _, line := range res.Lines {
 }
 ```
 
-macml is new and its API may change before v1.0.0. The `vision` and `translate` packages exist so far. Speech recognition, natural language analysis and the Apple Intelligence language model are planned.
+macml is new and its API may change before v1.0.0. The `vision`, `translate` and `speech` packages exist so far. Natural language analysis and the Apple Intelligence language model are planned.
 
 ## Requirements
 
@@ -44,6 +44,7 @@ You don't need Xcode or a Swift toolchain to build programs that use macml.
 | --- | --- | --- |
 | [`vision`](https://pkg.go.dev/github.com/pottekkat/macml/vision) | Vision | Text recognition (OCR) with bounding boxes |
 | [`translate`](https://pkg.go.dev/github.com/pottekkat/macml/translate) | Translation | Offline translation between about 25 languages |
+| [`speech`](https://pkg.go.dev/github.com/pottekkat/macml/speech) | Speech | Transcription of audio files with word timings |
 
 ### vision
 
@@ -105,6 +106,43 @@ status, err := c.Status(ctx, "en", "ja", nil)
 
 `Options.Strategy` trades quality for speed. `StrategyHighFidelity`, the default, gives the best translations and supports the most languages. `StrategyLowLatency` is faster but supports fewer languages, which are downloaded separately, and needs macOS 26.4. `Languages` lists the languages for either strategy.
 
+### speech
+
+`Transcribe` turns an audio file into text. It reads the formats Core Audio can, such as WAV, AIFF, M4A and MP3.
+
+```go
+c, err := speech.NewClient(ctx, nil)
+if err != nil {
+	return err
+}
+defer c.Close()
+
+t, err := c.Transcribe(ctx, "meeting.m4a", "en-US")
+if err != nil {
+	return err
+}
+fmt.Println(t.Text)
+for _, s := range t.Segments {
+	fmt.Printf("%v-%v %s\n", s.Start, s.End, s.Text)
+}
+```
+
+The locale is a BCP 47 tag. A tag without a region, such as `fr`, picks the closest supported locale, and an empty string uses the system's. `Transcript.Locale` says which one was used. The transcript is split into segments, usually sentences, and each segment lists its words with start and end times and a confidence between 0 and 1. `Locales` lists the 45 or so supported locales.
+
+Each locale needs a speech model on the Mac. Transcribing with a locale whose model isn't installed returns `macml.ErrUnavailable`. Unlike translation languages, models can be installed without asking the user:
+
+```go
+status, err := c.Status(ctx, "fr-FR")
+if err != nil {
+	return err
+}
+if status == speech.StatusSupported {
+	err = c.Install(ctx, "fr-FR") // downloads the model
+}
+```
+
+The French model took about 35 seconds to download in testing. Once a model is installed, transcription is much faster than real time: half a minute of speech took under a second on an M5 Pro.
+
 ## Errors
 
 Client methods return errors that match one of these with `errors.Is`:
@@ -112,7 +150,7 @@ Client methods return errors that match one of these with `errors.Is`:
 | Error | Meaning |
 | --- | --- |
 | `macml.ErrInvalidInput` | The input was rejected, for example a missing file, an image macOS can't decode, or an unsupported language. |
-| `macml.ErrUnavailable` | The framework or a model it needs isn't available on this Mac, for example a translation language that isn't downloaded. |
+| `macml.ErrUnavailable` | The framework or a model it needs isn't available on this Mac, for example a translation language that isn't downloaded or a speech model that isn't installed. |
 | `macml.ErrFramework` | The Apple framework returned an error. |
 | `macml.ErrHelper` | The helper process failed or exited. The next call starts a new one. |
 | `macml.ErrClosed` | The client was closed. |
@@ -160,7 +198,7 @@ make verify-helper  # check the committed helper matches the sources
 
 The helper build is reproducible. Built with the toolchain recorded in [`swift/toolchain.txt`](swift/toolchain.txt), the sources produce the committed binary byte for byte, and CI checks that they do. A pull request that changes the Swift code should include the rebuilt binary.
 
-CI runs lint and unit tests on GitHub's Linux runners. The tests that call Apple's frameworks need a Mac with Apple silicon and run on a self-hosted runner. Translation tests skip language pairs that aren't downloaded.
+CI runs lint and unit tests on GitHub's Linux runners. The tests that call Apple's frameworks need a Mac with Apple silicon and run on a self-hosted runner. Translation and speech tests skip languages that aren't installed.
 
 ## License
 
