@@ -1,4 +1,4 @@
-// Package nl analyzes text with Apple's NaturalLanguage framework: it
+// Package nl analyzes text with Apple's Natural Language framework: it
 // detects languages, finds the names of people, places and organizations,
 // and splits text into words, sentences and paragraphs.
 package nl

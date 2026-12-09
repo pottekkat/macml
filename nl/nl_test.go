@@ -19,7 +19,7 @@ func newClient(t *testing.T) *nl.Client {
 		if !errors.Is(err, macml.ErrUnsupportedPlatform) {
 			t.Fatalf("NewClient: got %v, want ErrUnsupportedPlatform", err)
 		}
-		t.Skip("NaturalLanguage needs macOS on Apple silicon")
+		t.Skip("Natural Language needs macOS on Apple silicon")
 	}
 	c, err := nl.NewClient(t.Context(), nil)
 	if err != nil {

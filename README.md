@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/pottekkat/macml.svg)](https://pkg.go.dev/github.com/pottekkat/macml)
 [![CI](https://github.com/pottekkat/macml/actions/workflows/ci.yml/badge.svg)](https://github.com/pottekkat/macml/actions/workflows/ci.yml)
 
-macml lets you use the machine learning frameworks built into macOS from Go: Vision, Translation, Speech, NaturalLanguage and Foundation Models.
+macml lets you use the machine learning frameworks built into macOS from Go: Vision, Translation, Speech, Natural Language and Foundation Models.
 
 For example, to print the text in an image:
 
@@ -51,7 +51,7 @@ macml has one package for each framework:
 | [`vision`](https://pkg.go.dev/github.com/pottekkat/macml/vision) | Vision | Text recognition (OCR) |
 | [`translate`](https://pkg.go.dev/github.com/pottekkat/macml/translate) | Translation | Offline translation |
 | [`speech`](https://pkg.go.dev/github.com/pottekkat/macml/speech) | Speech | Transcription with word timings |
-| [`nl`](https://pkg.go.dev/github.com/pottekkat/macml/nl) | NaturalLanguage | Language detection, named entities, tokenization |
+| [`nl`](https://pkg.go.dev/github.com/pottekkat/macml/nl) | Natural Language | Language detection, named entities, tokenization |
 | [`fm`](https://pkg.go.dev/github.com/pottekkat/macml/fm) | Foundation Models | The on-device language model, through an OpenAI-compatible API |
 
 The [package documentation](https://pkg.go.dev/github.com/pottekkat/macml) covers the options and errors. The examples below show the basics.
