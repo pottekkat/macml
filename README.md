@@ -3,7 +3,9 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/pottekkat/macml.svg)](https://pkg.go.dev/github.com/pottekkat/macml)
 [![CI](https://github.com/pottekkat/macml/actions/workflows/ci.yml/badge.svg)](https://github.com/pottekkat/macml/actions/workflows/ci.yml)
 
-macml is a Go library for the machine learning frameworks built into macOS: Vision, Translation, Speech, NaturalLanguage and Foundation Models. Everything runs on the Mac.
+macml lets you use the machine learning frameworks built into macOS from Go: Vision, Translation, Speech, NaturalLanguage and Foundation Models. Everything runs on your Mac, and you don't need an API key.
+
+For example, to print the text in an image:
 
 ```go
 c, err := vision.NewClient(ctx, nil)
@@ -24,17 +26,28 @@ for _, line := range res.Lines {
 > [!NOTE]
 > macml is new and its API may change before v1.0.0.
 
-## Install
+## Installation
+
+Prerequisites:
+
+- macOS 26 or later on Apple silicon
+- Go 1.26 or later
+- For the `fm` package, macOS 27 with Apple Intelligence turned on
+
+To add macml to your module, run:
 
 ```sh
 go get github.com/pottekkat/macml
 ```
 
-macml needs macOS 26 or later on Apple silicon and Go 1.26 or later. The `fm` package needs macOS 27 with Apple Intelligence turned on. On other platforms the packages compile and `NewClient` returns `macml.ErrUnsupportedPlatform`.
+macml doesn't use cgo. The Swift helper it runs comes prebuilt inside the module, so you only need Go to build your program.
 
-macml doesn't use cgo. The Swift helper it runs is prebuilt and embedded in the module, so building needs only Go.
+> [!TIP]
+> The packages also compile on other platforms, where `NewClient` and `fm.Start` return `macml.ErrUnsupportedPlatform`. You can check for it and fall back.
 
-## Packages
+## Usage
+
+macml has one package for each framework:
 
 | Package | Framework | What it does |
 | --- | --- | --- |
@@ -44,9 +57,11 @@ macml doesn't use cgo. The Swift helper it runs is prebuilt and embedded in the 
 | [`nl`](https://pkg.go.dev/github.com/pottekkat/macml/nl) | NaturalLanguage | Language detection, named entities, tokenization |
 | [`fm`](https://pkg.go.dev/github.com/pottekkat/macml/fm) | Foundation Models | The on-device language model, through any OpenAI client |
 
-See the package documentation for options and details.
+The [package documentation](https://pkg.go.dev/github.com/pottekkat/macml) covers the options and errors. The examples below show the basics.
 
 ### translate
+
+To translate text from one language to another:
 
 ```go
 c, err := translate.NewClient(ctx, nil)
@@ -62,9 +77,12 @@ if err != nil {
 fmt.Println(res.Text) // ¿Dónde está la estación?
 ```
 
-Translation works only between languages downloaded in System Settings > General > Language & Region > Translation Languages.
+> [!NOTE]
+> You can only translate between languages downloaded in System Settings > General > Language & Region > Translation Languages.
 
 ### speech
+
+To transcribe an audio file:
 
 ```go
 c, err := speech.NewClient(ctx, nil)
@@ -80,9 +98,11 @@ if err != nil {
 fmt.Println(t.Text)
 ```
 
-`Client.Install` downloads the model for a locale.
+Each locale needs a speech model. If it isn't on your Mac, `Client.Install` downloads it.
 
 ### nl
+
+To detect the language of a text and find the names in it:
 
 ```go
 c, err := nl.NewClient(ctx, nil)
@@ -100,7 +120,9 @@ entities, err := c.Entities(ctx, "Maria met John at the Google office in London.
 
 ### fm
 
-`fm` starts `fm serve`, the OpenAI-compatible server that comes with macOS 27, on a private Unix socket. Use it with any OpenAI client, here [openai-go](https://github.com/openai/openai-go):
+macOS 27 comes with `fm serve`, an OpenAI-compatible server for Apple's on-device language model. The `fm` package starts it on a private Unix socket, and you talk to it with any OpenAI client library.
+
+The example below uses [openai-go](https://github.com/openai/openai-go):
 
 ```go
 s, err := fm.Start(ctx, nil)
@@ -121,7 +143,7 @@ res, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
 
 ## Examples
 
-[`examples/`](examples) has a command for each package.
+The [`examples/`](examples) folder has a small command for each package. You can run them without cloning the repository.
 
 `ocr` prints the text in images:
 
@@ -158,7 +180,7 @@ Tokyo
 
 ## Development
 
-The helper's Swift sources are in [`swift/`](swift).
+The Swift sources for the helper are in [`swift/`](swift). The Makefile has the tasks you need:
 
 ```sh
 make check          # format, lint, test, vulncheck
