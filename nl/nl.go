@@ -6,6 +6,7 @@ package nl
 import (
 	"context"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/pottekkat/macml"
 	"github.com/pottekkat/macml/internal/helper"
@@ -104,6 +105,10 @@ type Token struct {
 	Start, End int
 }
 
+// The offsets in Entity and Token would not match text if JSON encoding
+// replaced invalid bytes.
+var errInvalidUTF8 = fmt.Errorf("%w: text is not valid UTF-8", macml.ErrInvalidInput)
+
 type span struct {
 	Text  string `json:"text"`
 	Start int    `json:"start"`
@@ -162,7 +167,12 @@ func (c *Client) LanguageHypotheses(ctx context.Context, text string, n int) ([]
 // Spanish and Turkish, and returns an error matching [macml.ErrUnavailable]
 // for other languages. The first call for a language may download its model,
 // which can take a minute.
+//
+// text must be valid UTF-8.
 func (c *Client) Entities(ctx context.Context, text, language string) ([]Entity, error) {
+	if !utf8.ValidString(text) {
+		return nil, errInvalidUTF8
+	}
 	if text == "" {
 		return nil, nil
 	}
@@ -193,10 +203,13 @@ func (c *Client) Entities(ctx context.Context, text, language string) ([]Entity,
 }
 
 // Tokenize splits text into words, sentences or paragraphs. Words leave out
-// punctuation.
+// punctuation. text must be valid UTF-8.
 func (c *Client) Tokenize(ctx context.Context, text string, unit Unit) ([]Token, error) {
 	if unit != UnitWord && unit != UnitSentence && unit != UnitParagraph {
 		return nil, fmt.Errorf("%w: unknown unit %v", macml.ErrInvalidInput, unit)
+	}
+	if !utf8.ValidString(text) {
+		return nil, errInvalidUTF8
 	}
 	if text == "" {
 		return nil, nil

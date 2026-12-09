@@ -144,6 +144,17 @@ func TestEntitiesEmpty(t *testing.T) {
 	}
 }
 
+func TestInvalidUTF8(t *testing.T) {
+	c := newClient(t)
+	text := "Maria \xff met John"
+	if _, err := c.Entities(t.Context(), text, "en"); !errors.Is(err, macml.ErrInvalidInput) {
+		t.Errorf("Entities: got %v, want ErrInvalidInput", err)
+	}
+	if _, err := c.Tokenize(t.Context(), text, nl.UnitWord); !errors.Is(err, macml.ErrInvalidInput) {
+		t.Errorf("Tokenize: got %v, want ErrInvalidInput", err)
+	}
+}
+
 func TestTokenize(t *testing.T) {
 	c := newClient(t)
 	tests := []struct {
