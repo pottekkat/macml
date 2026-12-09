@@ -4,6 +4,10 @@
 // The server listens on a Unix socket in a private directory, so no other
 // user or website can reach it. Any OpenAI client library works with it:
 // pass it [Server.BaseURL] and [Server.HTTPClient].
+//
+// The model reads 8,192 tokens at once, its answer included. fm serve ignores
+// max_tokens and logprobs, and rejects stop, n above 1 and the json_object
+// response format; use json_schema for structured output.
 package fm
 
 import (
