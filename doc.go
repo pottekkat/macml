@@ -1,4 +1,4 @@
-// Package macml runs Apple's on-device machine learning frameworks from Go.
+// Package macml runs Apple's machine learning frameworks from Go.
 //
 // Each framework has its own package with its own client, such as
 // [github.com/pottekkat/macml/vision]. A client runs a small helper program

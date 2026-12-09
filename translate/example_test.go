@@ -14,7 +14,8 @@ func Example() {
 	ctx := context.Background()
 	c, err := translate.NewClient(ctx, nil)
 	if err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return
 	}
 	defer c.Close()
 
@@ -34,7 +35,8 @@ func ExampleClient_TranslateAll() {
 	ctx := context.Background()
 	c, err := translate.NewClient(ctx, nil)
 	if err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return
 	}
 	defer c.Close()
 
@@ -53,7 +55,8 @@ func ExampleClient_Status() {
 	ctx := context.Background()
 	c, err := translate.NewClient(ctx, nil)
 	if err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return
 	}
 	defer c.Close()
 

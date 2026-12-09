@@ -14,7 +14,8 @@ func Example() {
 	ctx := context.Background()
 	c, err := vision.NewClient(ctx, nil)
 	if err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return
 	}
 	defer c.Close()
 
@@ -32,7 +33,8 @@ func ExampleClient_RecognizeText_options() {
 	ctx := context.Background()
 	c, err := vision.NewClient(ctx, nil)
 	if err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		return
 	}
 	defer c.Close()
 
