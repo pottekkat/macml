@@ -203,6 +203,23 @@ That client also fixes a quirk: `fm serve` streams its answer unless the request
 
 Know the on-device model's limits before you build on it. It reads 8,192 tokens at once, its answer included. `fm serve` ignores `max_tokens` and `logprobs`, and rejects `stop`, `n` above 1 and the `json_object` response format; use `json_schema` for structured output. In testing, the model did well at classifying, tagging, extracting fields and rewriting text, and got arithmetic and facts wrong.
 
+## Examples
+
+[`examples/`](examples) has two small programs. `ocr` prints the text in images:
+
+```console
+$ go run github.com/pottekkat/macml/examples/ocr@latest -boxes hello.png
+(41,55)-(398,92) 1.00 Hello from macml
+(37,145)-(450,190) 1.00 The quick brown fox
+```
+
+`transcribe` prints the speech in an audio file with timestamps. With `-to` it translates each segment:
+
+```console
+$ go run github.com/pottekkat/macml/examples/transcribe@latest -locale fr-FR -to en coffee.m4a
+[0:00.2 - 0:03.4] Hello, I would like a coffee please
+```
+
 ## Errors
 
 Client methods return errors that match one of these with `errors.Is`:
