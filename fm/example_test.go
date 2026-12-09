@@ -20,7 +20,7 @@ func Example() {
 	}
 	defer s.Close()
 
-	body := `{"model":"system","messages":[{"role":"user","content":"Name three Kerala dishes."}]}`
+	body := `{"model":"system","messages":[{"role":"user","content":"Name three French cheeses."}]}`
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.BaseURL()+"/chat/completions", strings.NewReader(body))
 	if err != nil {
 		log.Print(err)

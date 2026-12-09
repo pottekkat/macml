@@ -34,7 +34,7 @@ func ExampleClient_Entities() {
 	}
 	defer c.Close()
 
-	entities, err := c.Entities(ctx, "Anu met Rahul at the Infosys office in Bengaluru.", "en")
+	entities, err := c.Entities(ctx, "Maria met John at the Google office in London.", "en")
 	if err != nil {
 		log.Print(err)
 		return

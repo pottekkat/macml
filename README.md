@@ -165,8 +165,8 @@ lang, err := c.DetectLanguage(ctx, "Esto está en español")
 `Entities` finds the names of people, places and organizations:
 
 ```go
-entities, err := c.Entities(ctx, "Anu met Rahul at the Infosys office in Bengaluru.", "en")
-// person Anu, person Rahul, organization Infosys, place Bengaluru
+entities, err := c.Entities(ctx, "Maria met John at the Google office in London.", "en")
+// person Maria, person John, organization Google, place London
 ```
 
 Pass an empty language to detect it. Entities work in English, French, German, Italian, Portuguese, Russian, Spanish and Turkish; other languages return `macml.ErrUnavailable`. macOS downloads the model for a language the first time it's used, which can take a minute.
@@ -190,7 +190,7 @@ client := openai.NewClient(
 )
 res, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
 	Model:    "system",
-	Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("Name three Kerala dishes.")},
+	Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("Name three French cheeses.")},
 })
 ```
 
@@ -206,7 +206,7 @@ The on-device model reads 8,192 tokens at once, its answer included. `fm serve` 
 
 ## Examples
 
-[`examples/`](examples) has two small programs. `ocr` prints the text in images:
+[`examples/`](examples) has a small program for each package. `ocr` prints the text in images:
 
 ```console
 $ go run github.com/pottekkat/macml/examples/ocr@latest -boxes hello.png
@@ -219,6 +219,24 @@ $ go run github.com/pottekkat/macml/examples/ocr@latest -boxes hello.png
 ```console
 $ go run github.com/pottekkat/macml/examples/transcribe@latest -locale fr-FR -to en coffee.m4a
 [0:00.2 - 0:03.4] Hello, I would like a coffee please
+```
+
+`entities` prints the language of a text and the names in it:
+
+```console
+$ go run github.com/pottekkat/macml/examples/entities@latest "Maria met John at the Google office in London."
+language: en (0.72)
+person       Maria
+person       John
+organization Google
+place        London
+```
+
+`ask` sends a prompt to the on-device model and prints the answer as it arrives:
+
+```console
+$ go run github.com/pottekkat/macml/examples/ask@latest -system "Answer in Spanish." "What is the capital of Japan?"
+La capital de Japón es Tokio.
 ```
 
 ## Errors
