@@ -33,6 +33,9 @@ let handlers: [String: Handler] = [
     "speech.status": speechStatus,
     "speech.install": speechInstall,
     "speech.locales": speechLocales,
+    "nl.detectLanguages": detectLanguages,
+    "nl.entities": entities,
+    "nl.tokenize": tokenize,
 ]
 
 await serve(handlers)

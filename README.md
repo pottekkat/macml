@@ -21,7 +21,7 @@ for _, line := range res.Lines {
 }
 ```
 
-macml is new and its API may change before v1.0.0. The `vision`, `translate` and `speech` packages exist so far. Natural language analysis and the Apple Intelligence language model are planned.
+macml is new and its API may change before v1.0.0. The `vision`, `translate`, `speech` and `nl` packages exist so far. Support for the Apple Intelligence language model is planned.
 
 ## Requirements
 
@@ -45,6 +45,7 @@ You don't need Xcode or a Swift toolchain to build programs that use macml.
 | [`vision`](https://pkg.go.dev/github.com/pottekkat/macml/vision) | Vision | Text recognition (OCR) with bounding boxes |
 | [`translate`](https://pkg.go.dev/github.com/pottekkat/macml/translate) | Translation | Offline translation between about 25 languages |
 | [`speech`](https://pkg.go.dev/github.com/pottekkat/macml/speech) | Speech | Transcription of audio files with word timings |
+| [`nl`](https://pkg.go.dev/github.com/pottekkat/macml/nl) | NaturalLanguage | Language detection, named entities and tokenization |
 
 ### vision
 
@@ -142,6 +143,32 @@ if status == speech.StatusSupported {
 ```
 
 The French model took about 35 seconds to download in testing. Once a model is installed, transcription is much faster than real time: half a minute of speech took under a second on an M5 Pro.
+
+### nl
+
+`DetectLanguage` returns the most likely language of a text, and `LanguageHypotheses` returns several candidates with their confidence. Detection works even on a single word.
+
+```go
+c, err := nl.NewClient(ctx, nil)
+if err != nil {
+	return err
+}
+defer c.Close()
+
+lang, err := c.DetectLanguage(ctx, "ഇത് മലയാളമാണ്")
+// lang: {Tag: "ml", Confidence: 1}
+```
+
+`Entities` finds the names of people, places and organizations:
+
+```go
+entities, err := c.Entities(ctx, "Anu met Rahul at the Infosys office in Bengaluru.", "en")
+// person Anu, person Rahul, organization Infosys, place Bengaluru
+```
+
+Pass an empty language to detect it. Entities work in English, French, German, Italian, Portuguese, Russian, Spanish and Turkish; other languages return `macml.ErrUnavailable`. macOS downloads the model for a language the first time it's used, which can take a minute.
+
+`Tokenize` splits text into words, sentences or paragraphs, in any language. Each `Token`, like each `Entity`, has byte offsets into the text you passed, so `text[t.Start:t.End] == t.Text`.
 
 ## Errors
 
