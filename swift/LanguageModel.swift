@@ -38,6 +38,10 @@ let startServer: Handler = { line in
     let output = Mutex(Data())
     stderr.fileHandleForReading.readabilityHandler = { handle in
         let data = handle.availableData
+        if data.isEmpty {
+            handle.readabilityHandler = nil
+            return
+        }
         output.withLock { $0 = ($0 + data).suffix(4096) }
     }
     let process = Process()
@@ -63,8 +67,13 @@ let startServer: Handler = { line in
     while !FileManager.default.fileExists(atPath: params.socket) {
         guard process.isRunning else {
             process.waitUntilExit()
-            let message = output.withLock { String(decoding: $0, as: UTF8.self) }
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            // The handler may not have run for the last output yet.
+            stderr.fileHandleForReading.readabilityHandler = nil
+            let rest = (try? stderr.fileHandleForReading.readToEnd()) ?? Data()
+            let message = output.withLock {
+                String(decoding: ($0 + rest).suffix(4096), as: UTF8.self)
+            }
+            .trimmingCharacters(in: .whitespacesAndNewlines)
             throw RPCError(
                 RPCError.unavailable,
                 "fm serve exited with status \(process.terminationStatus)"

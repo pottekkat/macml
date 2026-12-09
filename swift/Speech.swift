@@ -68,6 +68,13 @@ func trimmed(_ characters: some StringProtocol) -> String {
     characters.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
+// seconds returns 0 for a time that is not a number of seconds, which JSON
+// cannot encode.
+func seconds(_ time: CMTime) -> Double {
+    let s = time.seconds
+    return s.isFinite ? s : 0
+}
+
 func segment(_ result: SpeechTranscriber.Result) -> TranscribedSegment {
     var words: [TranscribedWord] = []
     for run in result.text.runs {
@@ -75,12 +82,12 @@ func segment(_ result: SpeechTranscriber.Result) -> TranscribedSegment {
         guard !text.isEmpty, let range = run.audioTimeRange else { continue }
         words.append(
             TranscribedWord(
-                text: text, start: range.start.seconds, end: range.end.seconds,
+                text: text, start: seconds(range.start), end: seconds(range.end),
                 confidence: run.transcriptionConfidence ?? 0))
     }
     return TranscribedSegment(
-        text: trimmed(String(result.text.characters)), start: result.range.start.seconds,
-        end: result.range.end.seconds, words: words)
+        text: trimmed(String(result.text.characters)), start: seconds(result.range.start),
+        end: seconds(result.range.end), words: words)
 }
 
 let transcribe: Handler = { line in
@@ -101,22 +108,46 @@ let transcribe: Handler = { line in
         throw RPCError(RPCError.invalidInput, "cannot read \(params.path) as audio")
     }
 
-    let analyzer = SpeechAnalyzer(modules: [module])
-    async let collected = module.results.reduce(into: [TranscribedSegment]()) {
-        $0.append(segment($1))
+    // The analyzer reads no audio from an empty file, and its results then
+    // never end.
+    if file.length == 0 {
+        return TranscribeResult(text: "", locale: name, segments: [])
     }
+
+    let analyzer = SpeechAnalyzer(modules: [module])
+    let collector = Task {
+        try await module.results.reduce(into: [TranscribedSegment]()) {
+            $0.append(segment($1))
+        }
+    }
+    // The results end only when the analyzer finishes normally, so the
+    // collector is abandoned on every other path.
+    let finished: Bool
     do {
-        if let end = try await analyzer.analyzeSequence(from: file) {
+        finished = try await withTaskCancellationHandler {
+            guard let end = try await analyzer.analyzeSequence(from: file) else {
+                return false
+            }
             try await analyzer.finalizeAndFinish(through: end)
-        } else {
-            await analyzer.cancelAndFinishNow()
+            return true
+        } onCancel: {
+            Task { await analyzer.cancelAndFinishNow() }
         }
     } catch {
         await analyzer.cancelAndFinishNow()
+        collector.cancel()
+        if Task.isCancelled || error is CancellationError {
+            throw CancellationError()
+        }
         throw RPCError(native: error)
     }
-    let segments = try await collected
-    try Task.checkCancellation()
+    guard finished, !Task.isCancelled else {
+        await analyzer.cancelAndFinishNow()
+        collector.cancel()
+        try Task.checkCancellation()
+        return TranscribeResult(text: "", locale: name, segments: [])
+    }
+    let segments = try await collector.value
     let text = segments.map(\.text).filter { !$0.isEmpty }.joined(separator: " ")
     return TranscribeResult(text: text, locale: name, segments: segments)
 }

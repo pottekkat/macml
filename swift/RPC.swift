@@ -153,11 +153,16 @@ func inputLines() -> AsyncStream<Data> {
                 let n = Darwin.read(STDIN_FILENO, &chunk, chunk.count)
                 if n < 0 && errno == EINTR { continue }
                 if n <= 0 { break }
-                buffer.append(contentsOf: chunk[..<n])
-                while let newline = buffer.firstIndex(of: 0x0A) {
-                    continuation.yield(Data(buffer[buffer.startIndex..<newline]))
-                    buffer.removeSubrange(buffer.startIndex...newline)
+                // Only the new bytes can hold a newline, so a long message is
+                // scanned once rather than once per read.
+                var start = 0
+                while let i = chunk[start..<n].firstIndex(of: 0x0A) {
+                    buffer.append(contentsOf: chunk[start..<i])
+                    continuation.yield(buffer)
+                    buffer = Data()
+                    start = i + 1
                 }
+                buffer.append(contentsOf: chunk[start..<n])
             }
             continuation.finish()
         }

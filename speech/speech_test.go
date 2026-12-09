@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/pottekkat/macml"
 	"github.com/pottekkat/macml/speech"
@@ -106,10 +107,28 @@ func TestTranscribeSilence(t *testing.T) {
 	c := newClient(t)
 	requireInstalled(t, c, "en-US")
 	path := filepath.Join(t.TempDir(), "silence.wav")
-	if err := os.WriteFile(path, silentWAV(), 0o600); err != nil {
+	if err := os.WriteFile(path, silentWAV(2), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	tr, err := c.Transcribe(t.Context(), path, "en-US")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.Text != "" || len(tr.Segments) != 0 {
+		t.Errorf("got %q with %d segments, want nothing", tr.Text, len(tr.Segments))
+	}
+}
+
+func TestTranscribeEmpty(t *testing.T) {
+	c := newClient(t)
+	requireInstalled(t, c, "en-US")
+	path := filepath.Join(t.TempDir(), "empty.wav")
+	if err := os.WriteFile(path, silentWAV(0), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	tr, err := c.Transcribe(ctx, path, "en-US")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,8 +293,10 @@ func TestStatusString(t *testing.T) {
 }
 
 // silentWAV returns two seconds of silence as a 16 kHz mono 16-bit WAV file.
-func silentWAV() []byte {
-	const rate, n = 16000, 16000 * 2 * 2
+// silentWAV returns a 16 kHz mono WAV file with seconds of silence.
+func silentWAV(seconds int) []byte {
+	const rate = 16000
+	n := uint32(rate * 2 * seconds)
 	le := binary.LittleEndian
 	b := append([]byte("RIFF"), make([]byte, 4)...)
 	le.PutUint32(b[4:], 36+n)
