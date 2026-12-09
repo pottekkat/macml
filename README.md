@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/pottekkat/macml.svg)](https://pkg.go.dev/github.com/pottekkat/macml)
 [![CI](https://github.com/pottekkat/macml/actions/workflows/ci.yml/badge.svg)](https://github.com/pottekkat/macml/actions/workflows/ci.yml)
 
-macml lets Go programs use the machine learning frameworks built into macOS. It runs on the Mac, needs no API keys or model downloads, and builds with `CGO_ENABLED=0`.
+macml lets Go programs use the machine learning frameworks built into macOS. Everything runs on the Mac with no API keys or network connection, and programs that use it build with `CGO_ENABLED=0`.
 
 ```go
 c, err := vision.NewClient(ctx, nil)
@@ -21,7 +21,7 @@ for _, line := range res.Lines {
 }
 ```
 
-macml is new and its API may change before v1.0.0. Only the `vision` package exists so far. Translation, speech recognition, natural language analysis and the Apple Intelligence language model are planned.
+macml is new and its API may change before v1.0.0. The `vision` and `translate` packages exist so far. Speech recognition, natural language analysis and the Apple Intelligence language model are planned.
 
 ## Requirements
 
@@ -43,6 +43,7 @@ You don't need Xcode or a Swift toolchain to build programs that use macml.
 | Package | Framework | What it does |
 | --- | --- | --- |
 | [`vision`](https://pkg.go.dev/github.com/pottekkat/macml/vision) | Vision | Text recognition (OCR) with bounding boxes |
+| [`translate`](https://pkg.go.dev/github.com/pottekkat/macml/translate) | Translation | Offline translation between about 25 languages |
 
 ### vision
 
@@ -67,6 +68,43 @@ Each `TextLine` has the text, a confidence between 0 and 1, and a bounding box i
 
 The first request at `LevelAccurate` after you install a new version of macml can take 15 to 40 seconds. macOS compiles the model for the Neural Engine on first use and caches the result, so later requests take a fraction of a second. To keep that delay out of a user's request, make one accurate request right after you install or deploy a new version.
 
+### translate
+
+`Translate` translates one text and `TranslateAll` translates several in one request. Languages are BCP 47 tags such as `en`, `fr-CA` or `zh-Hant`.
+
+```go
+c, err := translate.NewClient(ctx, nil)
+if err != nil {
+	return err
+}
+defer c.Close()
+
+res, err := c.Translate(ctx, "Where is the station?", "en", "es", nil)
+if err != nil {
+	return err
+}
+fmt.Println(res.Text) // ¿Dónde está la estación?
+```
+
+Pass an empty source language to detect it. `TranslateAll` detects the language of each text separately, so one call can translate a mix of languages, and text that is already in the target language comes back unchanged.
+
+```go
+res, err := c.TranslateAll(ctx, []string{"Bonjour", "Guten Tag"}, "", "en", nil)
+// res[0]: {Text: "hello", Source: "fr", Target: "en"}
+// res[1]: {Text: "good day", Source: "de", Target: "en"}
+```
+
+Translation works only between languages that are downloaded to the Mac, and macOS asks the user before it downloads them. A program without a window can't show that prompt, so download languages in System Settings > General > Language & Region > Translation Languages. Until then, translating returns `macml.ErrUnavailable`. `Status` tells you where a pair stands:
+
+```go
+status, err := c.Status(ctx, "en", "ja", nil)
+// translate.StatusInstalled: ready to translate
+// translate.StatusSupported: download the languages first
+// translate.StatusUnsupported: this pair can't be translated
+```
+
+`Options.Strategy` trades quality for speed. `StrategyHighFidelity`, the default, gives the best translations and supports the most languages. `StrategyLowLatency` is faster but supports fewer languages, which are downloaded separately, and needs macOS 26.4. `Languages` lists the languages for either strategy.
+
 ## Errors
 
 Client methods return errors that match one of these with `errors.Is`:
@@ -74,7 +112,7 @@ Client methods return errors that match one of these with `errors.Is`:
 | Error | Meaning |
 | --- | --- |
 | `macml.ErrInvalidInput` | The input was rejected, for example a missing file, an image macOS can't decode, or an unsupported language. |
-| `macml.ErrUnavailable` | The framework or a model it needs isn't available on this Mac. |
+| `macml.ErrUnavailable` | The framework or a model it needs isn't available on this Mac, for example a translation language that isn't downloaded. |
 | `macml.ErrFramework` | The Apple framework returned an error. |
 | `macml.ErrHelper` | The helper process failed or exited. The next call starts a new one. |
 | `macml.ErrClosed` | The client was closed. |
@@ -122,7 +160,7 @@ make verify-helper  # check the committed helper matches the sources
 
 The helper build is reproducible. Built with the toolchain recorded in [`swift/toolchain.txt`](swift/toolchain.txt), the sources produce the committed binary byte for byte, and CI checks that they do. A pull request that changes the Swift code should include the rebuilt binary.
 
-CI runs lint and unit tests on GitHub's Linux runners. The tests that call Vision need a Mac with Apple silicon and run on a self-hosted runner.
+CI runs lint and unit tests on GitHub's Linux runners. The tests that call Apple's frameworks need a Mac with Apple silicon and run on a self-hosted runner. Translation tests skip language pairs that aren't downloaded.
 
 ## License
 

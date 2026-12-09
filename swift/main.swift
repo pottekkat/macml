@@ -26,6 +26,9 @@ let handlers: [String: Handler] = [
     },
     "vision.recognizeText": recognizeText,
     "vision.textLanguages": textLanguages,
+    "translate.translate": translate,
+    "translate.status": translationStatus,
+    "translate.languages": translationLanguages,
 ]
 
 await serve(handlers)
