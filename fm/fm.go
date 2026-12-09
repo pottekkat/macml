@@ -183,7 +183,13 @@ func (t streamDefault) RoundTrip(req *http.Request) (*http.Response, error) {
 		!strings.HasSuffix(req.URL.Path, "/chat/completions") {
 		return t.base.RoundTrip(req)
 	}
+	// Closing the body stops ReadAll when the request is cancelled.
+	ctx := req.Context()
+	stop := context.AfterFunc(ctx, func() { _ = req.Body.Close() })
 	body, err := io.ReadAll(req.Body)
+	if !stop() {
+		return nil, ctx.Err()
+	}
 	_ = req.Body.Close()
 	if err != nil {
 		return nil, err
@@ -196,6 +202,12 @@ func (t streamDefault) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	req.ContentLength = int64(len(body))
 	return t.base.RoundTrip(req)
+}
+
+func (t streamDefault) CloseIdleConnections() {
+	if c, ok := t.base.(interface{ CloseIdleConnections() }); ok {
+		c.CloseIdleConnections()
+	}
 }
 
 func withStreamDefault(body []byte) []byte {
