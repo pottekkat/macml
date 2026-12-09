@@ -210,6 +210,10 @@ make helper         # rebuild the helper
 make verify-helper  # check the committed helper matches the sources
 ```
 
+## Contributing
+
+macml doesn't accept pull requests. If you find a bug or want a feature, please [open an issue](https://github.com/pottekkat/macml/issues).
+
 ## License
 
 [MIT](LICENSE)
