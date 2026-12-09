@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/pottekkat/macml.svg)](https://pkg.go.dev/github.com/pottekkat/macml)
 [![CI](https://github.com/pottekkat/macml/actions/workflows/ci.yml/badge.svg)](https://github.com/pottekkat/macml/actions/workflows/ci.yml)
 
-macml lets Go programs use the machine learning frameworks built into macOS. Everything runs on the Mac with no API keys or network connection, and programs that use it build with `CGO_ENABLED=0`.
+macml lets Go programs use the machine learning frameworks built into macOS. Everything runs on the Mac with no API keys or network connection. macml doesn't use cgo, so you can build programs that use it without a C compiler, and cross-compile them for the Mac from Linux or Windows.
 
 ```go
 c, err := vision.NewClient(ctx, nil)
