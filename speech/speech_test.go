@@ -292,7 +292,6 @@ func TestStatusString(t *testing.T) {
 	}
 }
 
-// silentWAV returns two seconds of silence as a 16 kHz mono 16-bit WAV file.
 // silentWAV returns a 16 kHz mono WAV file with seconds of silence.
 func silentWAV(seconds int) []byte {
 	const rate = 16000
