@@ -5,6 +5,7 @@ import (
 	"errors"
 	"runtime"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/pottekkat/macml"
@@ -186,6 +187,32 @@ func TestTokenize(t *testing.T) {
 	if _, err := c.Tokenize(t.Context(), "hi", nl.Unit(7)); !errors.Is(err, macml.ErrInvalidInput) {
 		t.Errorf("unknown unit: got %v, want ErrInvalidInput", err)
 	}
+}
+
+func TestConcurrent(t *testing.T) {
+	c := newClient(t)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			lang, err := c.DetectLanguage(t.Context(), "Esto está en español")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if lang.Tag != "es" {
+				t.Errorf("DetectLanguage = %q, want es", lang.Tag)
+			}
+			tokens, err := c.Tokenize(t.Context(), "one two three", nl.UnitWord)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if len(tokens) != 3 {
+				t.Errorf("Tokenize returned %d tokens, want 3", len(tokens))
+			}
+		})
+	}
+	wg.Wait()
 }
 
 func TestCancelled(t *testing.T) {
