@@ -126,8 +126,8 @@ func TestClose(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Models(t.Context()); err == nil {
-		t.Error("Models after Close: got nil error")
+	if _, err := s.Models(t.Context()); !errors.Is(err, macml.ErrClosed) {
+		t.Errorf("Models after Close: got %v, want ErrClosed", err)
 	}
 	if after := socketDirs(t); len(after) != len(before)-1 {
 		t.Errorf("Close left the socket directory: before %v, after %v", before, after)

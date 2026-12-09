@@ -2,8 +2,8 @@
 // on-device language model that ships with macOS 27, and connects to it.
 //
 // The server listens on a Unix socket in a private directory, so no other
-// user or website can reach it. Any OpenAI client library works with it:
-// pass it [Server.BaseURL] and [Server.HTTPClient].
+// user or website can reach it. To use it with an OpenAI client library,
+// pass the library [Server.BaseURL] and [Server.HTTPClient].
 //
 // Before fm serve runs for the first time, an administrator must accept the
 // Foundation Models terms with sudo fm license.
@@ -25,18 +25,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/pottekkat/macml"
 	"github.com/pottekkat/macml/internal/helper"
 )
 
-// Server is a running fm serve. Close stops it.
+// Server is a running fm serve. It is safe for concurrent use. Close stops
+// it.
 type Server struct {
 	helper    *helper.Client
 	dir       string
 	transport *http.Transport
 	client    *http.Client
+	closed    atomic.Bool
 }
 
 // Model is a model the server offers.
@@ -62,12 +65,11 @@ func Start(ctx context.Context, cfg *macml.Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp("", "macml-fm-")
+	dir, socket, err := socketPath()
 	if err != nil {
 		_ = h.Close()
 		return nil, err
 	}
-	socket := filepath.Join(dir, "fm.sock")
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
@@ -87,6 +89,27 @@ func Start(ctx context.Context, cfg *macml.Config) (*Server, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// maxSocketPath is the longest path a Unix socket can have on macOS.
+const maxSocketPath = 103
+
+// socketPath makes a private directory for the server's socket. A long
+// TMPDIR can make the path too long, and then the directory is made in
+// /tmp.
+func socketPath() (dir, socket string, err error) {
+	for _, base := range []string{"", "/tmp"} {
+		dir, err = os.MkdirTemp(base, "macml-fm-")
+		if err != nil {
+			return "", "", err
+		}
+		socket = filepath.Join(dir, "fm.sock")
+		if len(socket) <= maxSocketPath {
+			return dir, socket, nil
+		}
+		_ = os.Remove(dir)
+	}
+	return "", "", fmt.Errorf("fm: socket path %s is too long", socket)
 }
 
 func (s *Server) start(ctx context.Context, socket string) error {
@@ -127,17 +150,21 @@ func (s *Server) BaseURL() string {
 	return "http://fm/v1"
 }
 
-// HTTPClient returns a client that sends requests to the server's socket.
+// HTTPClient returns a new client that sends requests to the server's
+// socket.
 //
 // fm serve streams its answer unless a chat completion request sets
 // "stream" to false, which most OpenAI clients leave out. The client sets it
 // to false in requests that don't set it.
 func (s *Server) HTTPClient() *http.Client {
-	return s.client
+	return &http.Client{Transport: s.client.Transport}
 }
 
 // Models reports the server's models and whether each is available.
 func (s *Server) Models(ctx context.Context) ([]Model, error) {
+	if s.closed.Load() {
+		return nil, macml.ErrClosed
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://fm/health", http.NoBody)
 	if err != nil {
 		return nil, err
@@ -169,6 +196,7 @@ func (s *Server) Models(ctx context.Context) ([]Model, error) {
 
 // Close stops the server. Requests in progress fail.
 func (s *Server) Close() error {
+	s.closed.Store(true)
 	err := s.helper.Close()
 	s.transport.CloseIdleConnections()
 	return errors.Join(err, os.RemoveAll(s.dir))
@@ -215,7 +243,7 @@ func withStreamDefault(body []byte) []byte {
 	if err := json.Unmarshal(body, &fields); err != nil || fields == nil {
 		return body
 	}
-	if _, ok := fields["stream"]; ok {
+	if v, ok := fields["stream"]; ok && string(v) != "null" {
 		return body
 	}
 	fields["stream"] = json.RawMessage("false")

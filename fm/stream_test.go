@@ -5,6 +5,9 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -16,6 +19,7 @@ func TestWithStreamDefault(t *testing.T) {
 		{`{}`, `{"stream":false}`},
 		{`{"stream":true,"model":"system"}`, `{"stream":true,"model":"system"}`},
 		{`{"stream":false}`, `{"stream":false}`},
+		{`{"stream":null}`, `{"stream":false}`},
 		{`[1,2]`, `[1,2]`},
 		{`null`, `null`},
 		{`not json`, `not json`},
@@ -39,5 +43,21 @@ func TestStreamDefaultCancel(t *testing.T) {
 	}
 	if _, err := (streamDefault{base: http.DefaultTransport}).RoundTrip(req); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("got %v, want DeadlineExceeded", err)
+	}
+}
+
+func TestSocketPathLongTMPDIR(t *testing.T) {
+	long := filepath.Join(t.TempDir(), strings.Repeat("x", 120))
+	if err := os.Mkdir(long, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", long)
+	dir, socket, err := socketPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	if len(socket) > maxSocketPath || !strings.HasPrefix(socket, "/tmp/") {
+		t.Errorf("socket path %q, want one in /tmp of at most %d bytes", socket, maxSocketPath)
 	}
 }
