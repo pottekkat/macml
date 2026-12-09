@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/pottekkat/macml.svg)](https://pkg.go.dev/github.com/pottekkat/macml)
 [![CI](https://github.com/pottekkat/macml/actions/workflows/ci.yml/badge.svg)](https://github.com/pottekkat/macml/actions/workflows/ci.yml)
 
-macml lets you use the machine learning frameworks built into macOS from Go: Vision, Translation, Speech, NaturalLanguage and Foundation Models. Everything runs on your Mac, and you don't need an API key.
+macml lets you use the machine learning frameworks built into macOS from Go: Vision, Translation, Speech, NaturalLanguage and Foundation Models. Everything runs on your Mac.
 
 For example, to print the text in an image:
 
