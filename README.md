@@ -40,10 +40,7 @@ To add macml to your module, run:
 go get github.com/pottekkat/macml
 ```
 
-macml doesn't use cgo. The Swift helper it runs comes prebuilt inside the module, so you only need Go to build your program.
-
-> [!TIP]
-> The packages also compile on other platforms, where `NewClient` and `fm.Start` return `macml.ErrUnsupportedPlatform`. You can check for it and fall back.
+macml **doesn't** use cgo. The Swift helper it runs comes prebuilt inside the module, so you only need Go to build your program.
 
 ## Usage
 
