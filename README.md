@@ -21,7 +21,8 @@ for _, line := range res.Lines {
 }
 ```
 
-macml is new and its API may change before v1.0.0.
+> [!NOTE]
+> macml is new and its API may change before v1.0.0.
 
 ## Requirements
 
