@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/pottekkat/macml.svg)](https://pkg.go.dev/github.com/pottekkat/macml)
 [![CI](https://github.com/pottekkat/macml/actions/workflows/ci.yml/badge.svg)](https://github.com/pottekkat/macml/actions/workflows/ci.yml)
 
-macml lets you use the machine learning frameworks built into macOS from Go: Vision, Translation, Speech, Natural Language and Foundation Models.
+macml lets you use the machine learning frameworks built into macOS from Go: Vision, Translation, Speech, Natural Language and Foundation Models. It is also available [for Blood](https://github.com/pottekkat/macml-blood).
 
 For example, to print the text in an image:
 
